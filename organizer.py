@@ -103,6 +103,14 @@ def parse_arguments() -> argparse.Namespace:
         help="Preview changes without moving files"
     )
 
+    parser.add_argument(
+        "-r",
+        "--recursive",
+        action="store_true",
+        help="Organize files in subfolders recursively"
+)
+    
+
     return parser.parse_args()
 
 def main() -> None:
@@ -115,6 +123,7 @@ def main() -> None:
         folder = Path(input("Enter the folder you want to organize: ").strip().strip('"'))
 
     dry_run = args.dry_run
+    recursive = args.recursive
 
     if not folder.exists() or not folder.is_dir():
         print("Error: Please provide a valid folder.")
@@ -126,9 +135,22 @@ def main() -> None:
     files_moved = 0
     files_failed = 0
 
-    for file in folder.iterdir():
+    if recursive:
+        files = folder.rglob("*")
+    else:
+        files = folder.iterdir()
+
+    for file in files:
         if not file.is_file():
             continue
+
+        category_folders = set(FILE_CATEGORIES.values()) | {"Other"}
+
+        if recursive:
+            relative_parts = file.relative_to(folder).parts
+
+            if relative_parts[0] in category_folders:
+                continue
 
         result = organize_file(file, folder, dry_run)
         files_moved += result
