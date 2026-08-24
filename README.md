@@ -67,3 +67,7 @@ python organizer.py --help
 - Adding a dry-run mode for safer automation
 - Using type hints and docstrings to improve code readability
 - Refactoring code into a cleaner program structure
+
+## Project Status
+
+Complete — core functionality implemented and tested.
