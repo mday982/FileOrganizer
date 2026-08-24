@@ -1,0 +1,14 @@
+# Test sandbox
+TestFiles/
+
+# Manual backup versions
+organizer_v*.py
+organizer_final.py
+
+# Python-generated files
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
