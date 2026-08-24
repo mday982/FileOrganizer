@@ -81,6 +81,60 @@ def save_log(folder: Path, log_data: dict) -> None:
     with log_path.open("w", encoding="utf-8") as log_file:
         json.dump(log_data, log_file, indent=2)
 
+def undo_last_run(folder: Path) -> int:
+    """Undo successful file moves from the most recent organizer run."""
+
+    log_data = load_log(folder)
+    runs = log_data.get("runs", [])
+
+    if not runs:
+        print("Nothing to undo.")
+        return 0
+
+    last_run = runs[-1]
+    moves = last_run.get("moves", [])
+
+    if not moves:
+        print("The most recent run has no successful moves to undo.")
+        return 0
+
+    undone = 0
+    remaining_moves = []
+
+    for move in reversed(moves):
+        source = Path(move["source"])
+        destination = Path(move["destination"])
+
+        if not destination.exists():
+            print(f"Could not undo {destination.name}: moved file no longer exists.")
+            remaining_moves.append(move)
+            continue
+
+        if source.exists():
+            print(f"Could not undo {destination.name}: original location already contains a file.")
+            remaining_moves.append(move)
+            continue
+
+        source.parent.mkdir(parents=True, exist_ok=True)
+
+        try:
+            destination.rename(source)
+            print(f"Restored {destination.name} -> {source}")
+            undone += 1
+        except OSError as error:
+            print(f"Could not undo {destination.name}: {error}")
+            remaining_moves.append(move)
+
+    if remaining_moves:
+        last_run["moves"] = list(reversed(remaining_moves))
+    else:
+        runs.pop()
+
+    save_log(folder, log_data)
+
+    print(f"\nUndo complete! {undone} file(s) restored.")
+    return undone
+
 def organize_file(
     file: Path,
     folder: Path,
@@ -154,6 +208,14 @@ def parse_arguments() -> argparse.Namespace:
         "--recursive",
         action="store_true",
         help="Organize files in subfolders recursively"
+
+    )
+
+    parser.add_argument(
+        "--undo",
+        action="store_true",
+        help="Undo the most recent organizer run"
+
 )
     
 
@@ -170,10 +232,15 @@ def main() -> None:
 
     dry_run = args.dry_run
     recursive = args.recursive
+    undo = args.undo
 
     if not folder.exists() or not folder.is_dir():
         print("Error: Please provide a valid folder.")
         sys.exit()
+
+    if undo:
+        undo_last_run(folder)
+        return
 
     print("File Organizer started!")
     print("Looking inside:", folder)

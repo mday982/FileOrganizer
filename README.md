@@ -12,6 +12,7 @@ A Python command-line automation tool that organizes files into category folders
 - Includes command-line help with `--help`
 - Supports recursive organization of files in subfolders
 - Records file moves and failures in a JSON history log
+- Supports undoing the most recent organizer run
 
 ## Usage
 
@@ -44,6 +45,11 @@ Preview recursive changes without moving files:
 ```powershell
 python organizer.py TestFiles --recursive --dry-run
 ```
+
+Undo the most recent organizer run:
+
+```powershell
+python organizer.py TestFiles --undo
 
 ## Supported Categories
 
