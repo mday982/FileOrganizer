@@ -1,6 +1,11 @@
 from pathlib import Path
 import sys
 import argparse
+import json
+from datetime import datetime
+
+LOG_FILE_NAME = ".file_organizer_log.json"
+
 FILE_CATEGORIES = {
         ".xlsx": "Spreadsheets",
     ".xls": "Spreadsheets",
@@ -54,7 +59,34 @@ def get_category(file: Path) -> str:
     extension = file.suffix.lower()
     return FILE_CATEGORIES.get(extension, "Other")
 
-def organize_file(file: Path, folder: Path, dry_run: bool = False) -> int:
+def load_log(folder: Path) -> dict:
+    """Load existing organizer log data or return an empty log."""
+
+    log_path = folder / LOG_FILE_NAME
+
+    if not log_path.exists():
+        return {"runs": []}
+
+    try:
+        with log_path.open("r", encoding="utf-8") as log_file:
+            return json.load(log_file)
+    except (json.JSONDecodeError, OSError):
+        return {"runs": []}
+
+def save_log(folder: Path, log_data: dict) -> None:
+    """Save organizer log data to disk."""
+
+    log_path = folder / LOG_FILE_NAME
+
+    with log_path.open("w", encoding="utf-8") as log_file:
+        json.dump(log_data, log_file, indent=2)
+
+def organize_file(
+    file: Path,
+    folder: Path,
+    dry_run: bool = False,
+    current_run: dict | None = None
+) -> int:
     """Organize a single file into the appropriate category folder."""
 
     category = get_category(file)
@@ -74,7 +106,21 @@ def organize_file(file: Path, folder: Path, dry_run: bool = False) -> int:
 
     try:
         file.rename(destination_file)
+        if current_run is not None:
+            current_run["moves"].append(
+                {
+                    "source": str(file.resolve()),
+                    "destination": str(destination_file.resolve())
+                }
+            )
     except OSError as error:
+        if current_run is not None:
+            current_run["failures"].append(
+                {
+                    "source": str(file.resolve()),
+                    "error": str(error)
+                }
+            )
         print(f"Could not move {file.name}: {error}")
         return 0
 
@@ -135,6 +181,16 @@ def main() -> None:
     files_moved = 0
     files_failed = 0
 
+    log_data = load_log(folder)
+
+    current_run = {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "dry_run": dry_run,
+        "recursive": recursive,
+        "moves": [],
+        "failures": []
+}
+
     if recursive:
         files = folder.rglob("*")
     else:
@@ -142,6 +198,8 @@ def main() -> None:
 
     for file in files:
         if not file.is_file():
+            continue
+        if file.name == LOG_FILE_NAME:
             continue
 
         category_folders = set(FILE_CATEGORIES.values()) | {"Other"}
@@ -152,9 +210,13 @@ def main() -> None:
             if relative_parts[0] in category_folders:
                 continue
 
-        result = organize_file(file, folder, dry_run)
+        result = organize_file(file, folder, dry_run, current_run)
         files_moved += result
         files_failed += 1 - result
+
+    if not dry_run and (current_run["moves"] or current_run["failures"]):
+        log_data["runs"].append(current_run)
+        save_log(folder, log_data)
 
     if dry_run:
         print(f"\nPreview only! {files_moved} file(s) would be organized.")

@@ -11,6 +11,7 @@ A Python command-line automation tool that organizes files into category folders
 - Handles file-moving errors without crashing
 - Includes command-line help with `--help`
 - Supports recursive organization of files in subfolders
+- Records file moves and failures in a JSON history log
 
 ## Usage
 
@@ -64,6 +65,13 @@ python organizer.py TestFiles --recursive --dry-run
 4. Files are moved into their category folders.
 5. Duplicate filenames are automatically renamed to prevent overwriting.
 6. Dry-run mode can preview changes without moving anything.
+
+## Logging
+
+Successful organizer runs are recorded in:
+
+```text
+.file_organizer_log.json
 
 ## Requirements
 
